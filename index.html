@@ -222,6 +222,7 @@ nav button[aria-current=true]{color:#1d3f94}
   <div class="people" id="people"></div>
   <div class="dots" id="dots"></div>
   <div id="lockMsg"></div>
+  <div class="lver" style="font-size:12px;color:#5b6a8c;opacity:.8">Kin Tea POS · รุ่น 8 ธ.ค. 69 (3)</div>
   <div class="pad" id="lockPad"></div>
 </div></div>
 
@@ -843,7 +844,7 @@ async function boot(){
   if(!db)await loadLocal();
   try{const m=await S.getDoc("config/menu");if(m&&(m.ver||0)>=DEF_MENU.ver)menu=addTp(m);else if(m||Object.keys(DEF_IMG).length){menu=JSON.parse(JSON.stringify(DEF_MENU));await S.setDoc("config/menu",menu).catch(()=>{});for(const [id,d] of Object.entries(DEF_IMG))await IMG.put(id,d).catch(()=>{})}
     const s=await S.getDoc("config/shop");if(s&&(s.sv||0)>=(DEF_SHOP.sv||0))shop={...JSON.parse(JSON.stringify(DEF_SHOP)),...s};else if(s){shop=JSON.parse(JSON.stringify(DEF_SHOP));await S.setDoc("config/shop",shop).catch(()=>{})}
-    if(s&&(shop.dv||0)<(DEF_SHOP.dv||0)){shop.discounts=JSON.parse(JSON.stringify(DEF_SHOP.discounts));shop.dv=DEF_SHOP.dv;await S.setDoc("config/shop",shop).catch(()=>{})}}catch(e){}
+    if(s&&((shop.dv||0)<(DEF_SHOP.dv||0)||(shop.discounts||[]).some(x=>/19บาท|GP 37/.test(x.name||"")))){shop.discounts=JSON.parse(JSON.stringify(DEF_SHOP.discounts));shop.dv=DEF_SHOP.dv;await S.setDoc("config/shop",shop).catch(()=>{})}}catch(e){}
   try{imgs={...DEF_IMG,...await IMG.all()}}catch(e){imgs={...DEF_IMG}}
   applyShop();renderMenu();renderCart();watchToday();
   const u=LS.get("user",null);const known=u&&(u.owner||shop.staff.find(s=>s.id===u.id));
