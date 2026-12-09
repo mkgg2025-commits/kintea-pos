@@ -864,7 +864,7 @@ function applyShop(){shop.channels.forEach(c=>{if(c.type==="pct")c.up=0;c.type="
 
 /* ---------- nav, clock, boot ---------- */
 document.querySelector("nav").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const v=b.dataset.v;
-  if(v!=="sell"&&!user.owner){const ok=await askOwner(v==="report"?"ดูยอดขายและประวัติ":"แก้ไขเมนูและการตั้งค่า");if(!ok)return}
+  if(v==="setup"&&!user.owner){const ok=await askOwner("แก้ไขเมนูและการตั้งค่า");if(!ok)return}
   document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-current",x===b));
   ["sell","report","setup"].forEach(x=>$("#v-"+x).hidden=x!==v);
   if(v==="report"){repDay=dayKey();renderReport()}if(v==="setup")renderSetup()};
