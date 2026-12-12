@@ -1,5 +1,5 @@
 /* Kin Tea POS offline cache: always try the network first (so updates arrive on refresh), fall back to the last saved copy when offline */
-const C="kintea-v15";
+const C="kintea-v16";
 self.addEventListener("install",()=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{
