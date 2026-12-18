@@ -1,6 +1,6 @@
 /* Kin Tea POS offline cache: open instantly from the copy saved on this device, download the newest version in the background,
    and tell the page when a newer version arrived (the page switches to it when the shop is idle). Works offline too. */
-const C="kintea-v25";
+const C="kintea-v26";
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.add(new Request("./",{cache:"no-cache"}))).catch(()=>{}))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("kintea-")&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 /* tell the open page that a newer version is ready (the page that is still loading may need a moment to appear) */
