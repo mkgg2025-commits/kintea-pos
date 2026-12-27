@@ -67,6 +67,7 @@ main{overflow:hidden;min-height:0}
 dialog{border:0;border-radius:20px;padding:0;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100svh - 24px)}
 dialog::backdrop{background:#000;background:rgba(8,18,45,.72)}
 #veil{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;background:rgba(8,18,45,.72);z-index:30}dialog{z-index:31;background-color:#fff;opacity:1;box-shadow:0 10px 40px rgba(0,0,0,.45)}dialog[open]{background-color:var(--bg)}
+#rMsg:empty{display:none}
 .dlg{padding:20px;display:grid;gap:14px}
 .dlg h3{font:600 24px Prompt,sans-serif;margin:0;display:flex;justify-content:space-between;gap:10px}
 .opt{display:grid;gap:6px}
@@ -112,7 +113,8 @@ td.r,th.r{text-align:right;white-space:nowrap}
 @media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{display:block;position:absolute;left:0;top:0}#printArea .receipt{border:0}@page{margin:0}}
 @media(max-width:900px){.sell{grid-template-columns:minmax(0,1fr) 320px}.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.sell{display:block;overflow:auto}.menu{overflow:visible;padding-bottom:90px}.slip{display:none}.slip.open{display:grid;position:fixed;top:0;right:0;bottom:0;left:0;z-index:5;border:0}.mobibar{display:flex;position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);justify-content:space-between;align-items:center;z-index:4}.mobibar button{border:0;background:var(--go);color:#fff;border-radius:12px;padding:10px 18px;font-weight:600}.mrow{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}nav{margin-left:0}}
-.rng{margin:-6px 0 4px}.rpBtn{border:1px solid var(--tea);background:#fff;color:var(--tea);border-radius:12px;padding:8px 16px;min-height:44px;font:inherit;font-weight:600;font-size:15px}.rpBtn span{opacity:.6}
+.repTop{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between}.rng{margin-left:auto;display:grid;gap:4px;font-size:14px;color:var(--mute)}.rngBar{display:flex;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}.rngBar button{border:0;background:transparent;color:var(--ink);min-height:48px;font:inherit;font-weight:600;font-size:16px;white-space:nowrap}.rngBar .rpNav{width:48px;font-size:22px;color:var(--tea)}.rngBar .rpNav:disabled{opacity:.25;cursor:default}.rngBar .rpBtn{padding:0 14px;min-width:150px;border-left:1px solid var(--line);border-right:1px solid var(--line)}.pane.wait>:not(.repTop){opacity:.45}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .rngBar .rpNav{color:#8fb6ff}}:root[data-theme=dark] .rngBar .rpNav{color:#8fb6ff}
 #dRange{width:min(680px,calc(100vw - 24px))}#dRange .rp{box-sizing:border-box}.rpMain{display:flex;gap:16px;flex-wrap:wrap}.cal{flex:1 1 300px}.calH{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.calH button{border:0;background:transparent;font-size:26px;width:44px;height:40px;color:var(--ink)}.calH button:disabled{opacity:.25}
 .calG{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}.calG i{font-style:normal;text-align:center;font-size:13px;color:#667;padding:4px 0}.calG button{border:0;background:transparent;height:42px;padding:0;font:inherit;font-size:15px;color:var(--ink)}.calG button span{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;border-radius:50%}
 .calG button.om{color:#99a}.calG button:disabled{color:#ccd}.calG button.in{background:#dcedc8}.calG button.td span{outline:1px solid var(--go)}.calG button.end span{background:var(--go);color:#fff;font-weight:700}
@@ -875,10 +877,24 @@ function openRangePicker(from,to,done){
     if(t.dataset.p){const p=presetRanges()[+t.dataset.p];a=p[1];b=p[2];stage=0;vm=new Date(b+"T00:00");vm.setDate(1);draw();return}
     if(t.dataset.k){const k=t.dataset.k;if(stage===0){a=k;b=k;stage=1}else{if(k<a){b=a;a=k}else b=k;stage=0}draw()}};
   draw();dlg.showModal()}
+const fmtD=(k,o)=>new Date(k+"T00:00").toLocaleDateString("th-TH",o||{day:"numeric",month:"short",year:"numeric"});
+const rngLabel=(f,t)=>f===t?fmtD(t):fmtD(f,f.slice(0,4)===t.slice(0,4)?{day:"numeric",month:"short"}:undefined)+" – "+fmtD(t);
+/* ‹ › move by the length of the chosen range (one day, or e.g. 7 days) and never go past today */
+function stepRange(dir){const n=dayRange(repFrom,repDay).length,mv=(k,x)=>{const d=new Date(k+"T00:00");d.setDate(d.getDate()+x);return dayKey(d)},tk=dayKey();
+  let t=mv(repDay,dir*n);if(t>tk)t=tk;return [mv(t,1-n),t]}
+let repSeq=0,repShown=null;
+/* show the new date at once, then load; if loading fails go back to the dates still on screen */
+function goRange(f,t){repFrom=f;repDay=t;
+  const put=()=>{const b=$("#rPick");if(b)b.textContent="📅 "+rngLabel(repFrom,repDay);const n=$("#rNext");if(n)n.disabled=repDay>=dayKey()};
+  const pane=$("#v-report .pane");put();if(pane)pane.classList.add("wait");
+  const seq=repSeq+1;renderReport().catch(()=>{if(seq!==repSeq)return;if(repShown)[repFrom,repDay]=repShown;put();if(pane)pane.classList.remove("wait");const m=$("#rMsg");if(m)m.textContent="โหลดยอดขายไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง"})}
 async function renderReport(){
   if(repFrom>repDay)[repFrom,repDay]=[repDay,repFrom];
+  const seq=++repSeq;
   const days=dayRange(repFrom,repDay),multi=days.length>1,tk=dayKey();
   const per=await Promise.all(days.map(k=>Promise.all([k===tk?Promise.resolve(today):S.find("sales","day",k),S.find("logs","day",k).catch(()=>[]),S.find("shifts","day",k).catch(()=>[]),S.find("cashmoves","day",k).catch(()=>[])])));
+  if(seq!==repSeq)return; /* another date was picked while this one was loading */
+  repShown=[repFrom,repDay];
   const cat2=i=>per.flatMap(x=>x[i]);
   const sales=cat2(0).sort((a,b)=>a.ts-b.ts),logs=cat2(1),shifts=cat2(2),moves=cat2(3);moves.sort((a,b)=>a.ts-b.ts);
   const tm=t=>multi?new Date(t).toLocaleDateString("th-TH",{day:"numeric",month:"short"})+" "+hm(t):hm(t);
@@ -895,16 +911,14 @@ async function renderReport(){
   const short=shifts.filter(s=>s.closed).reduce((a,s)=>a+s.diff,0);
   const flags=[];if(voids.length)flags.push(`ยกเลิกบิล ${voids.length} ใบ รวม ${baht(voids.reduce((a,s)=>a+s.total,0))}`);if(clears.length)flags.push(`ลบรายการ/ล้างตะกร้าก่อนรับเงิน ${clears.length} ครั้ง`);if(reprints.length)flags.push(`พิมพ์ใบเสร็จซ้ำ ${reprints.length} ครั้ง`);if(discTot)flags.push(`ให้ส่วนลดรวม ${baht(discTot)}`);if(fails.length)flags.push(`ใส่รหัสผิด ${fails.length} ครั้ง`);{const co=moves.filter(m=>m.type==="out");if(co.length)flags.push(`จ่ายเงินออกจากลิ้นชัก ${co.length} ครั้ง รวม ${baht(co.reduce((a,m)=>a+m.amt,0))}`)}if(short<0)flags.push(`เงินสดขาดรวม ${baht(-short)}`);
   const bars=(arr)=>{const m=Math.max(1,...arr.map(x=>x[1]));return arr.length?arr.map(([n,q])=>`<div class="bar"><span>${esc(n)}</span><i style="width:${q/m*100}%"></i><b>${baht(q)}</b></div>`).join(""):`<p class="note">ไม่มีข้อมูล</p>`};
-  const fmtD=(k,o)=>new Date(k+"T00:00").toLocaleDateString("th-TH",o||{day:"numeric",month:"short",year:"numeric"});
   const isT=!multi&&repDay===tk,title=multi?"ยอดขายช่วงนี้":isT?"ยอดขายวันนี้":"ยอดขาย";
   const sub2=multi?fmtD(repFrom)+" – "+fmtD(repDay)+" ("+days.length+" วัน)":fmtD(repDay,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  const pre=presetRanges(),curP=pre.find(p=>p[1]===repFrom&&p[2]===repDay);
   $("#v-report").innerHTML=`<div class="pane">
-  <div class="row"><h2 class="grow">${title} ${baht(sum)}</h2></div>
-  <div class="rng"><button type="button" id="rPick" class="rpBtn">📅 ${curP?curP[0]+" · ":""}${multi?beD(repFrom)+" – "+beD(repDay):beD(repDay)} <span>▾</span></button></div>
+  <div class="repTop"><h2>${title} ${baht(sum)}</h2><div class="rng"><span>เลือกวัน / ช่วงวันที่</span><div class="rngBar"><button type="button" id="rPrev" class="rpNav" aria-label="${multi?"ช่วงก่อนหน้า":"วันก่อนหน้า"}">‹</button><button type="button" id="rPick" class="rpBtn">📅 ${rngLabel(repFrom,repDay)}</button><button type="button" id="rNext" class="rpNav" aria-label="${multi?"ช่วงถัดไป":"วันถัดไป"}" ${repDay>=tk?"disabled":""}>›</button></div></div></div>
+  <p class="note bad" id="rMsg" style="margin:0"></p>
   <p class="note" style="margin:-4px 0 0">${sub2}${multi&&days.length>=RANGE_MAX?" · ดูได้สูงสุด "+RANGE_MAX+" วันต่อครั้ง":""}</p>
   ${user&&user.owner&&shop.ownerPin===ph("1234")?`<div class="banner">รหัสเจ้าของร้านยังเป็น 1234 อยู่ กรุณาเปลี่ยนที่หน้า "ตั้งค่า" ก่อนใช้งานจริง</div>`:""}
-  <div class="box" style="border-color:${flags.length?"var(--warn)":"var(--go)"}"><h3>${flags.length?(multi?"สิ่งที่ควรตรวจช่วงนี้":"สิ่งที่ควรตรวจวันนี้"):(multi?"ช่วงนี้ไม่มีรายการผิดปกติ":"วันนี้ไม่มีรายการผิดปกติ")}</h3>${flags.length?`<ul style="margin:0;padding-left:20px">${flags.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}</div>
+  <div class="box" style="border-color:${flags.length?"var(--warn)":"var(--go)"}"><h3>${flags.length?(multi?"สิ่งที่ควรตรวจช่วงนี้":isT?"สิ่งที่ควรตรวจวันนี้":"สิ่งที่ควรตรวจวันที่เลือก"):(multi?"ช่วงนี้ไม่มีรายการผิดปกติ":isT?"วันนี้ไม่มีรายการผิดปกติ":"วันที่เลือกไม่มีรายการผิดปกติ")}</h3>${flags.length?`<ul style="margin:0;padding-left:20px">${flags.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}</div>
   <div class="kpis"><div class="kpi"><div>จำนวนบิล</div><b>${ok.length}</b></div><div class="kpi"><div>จำนวนแก้ว</div><b>${cups}</b></div><div class="kpi"><div>จำนวนท็อปปิ้ง</div><b>${tops}</b></div><div class="kpi"><div>เฉลี่ยต่อบิล</div><b>${baht(ok.length?Math.round(sum/ok.length):0)}</b></div><div class="kpi"><div>ส่วนลดรวม</div><b>${baht(discTot)}</b></div></div>
   <div class="two"><div class="box"><h3>ยอดขายแยกตามหมวดหมู่</h3>${catRows.length?`<div class="scroll"><table><thead><tr><th>หมวดหมู่</th><th class="r">จำนวน</th><th class="r">ยอดขาย</th><th class="r">%</th></tr></thead><tbody>${catRows.map(([n,[q,v]])=>`<tr><td>${esc(n)}</td><td class="r">${q}</td><td class="r">${baht(v)}</td><td class="r">${catSum?Math.round(v/catSum*100):0}%</td></tr>`).join("")}<tr><td><b>รวม</b></td><td class="r"><b>${catRows.reduce((a,r)=>a+r[1][0],0)}</b></td><td class="r"><b>${baht(catSum)}</b></td><td></td></tr></tbody></table></div><p class="note" style="margin:6px 0 0">ยอดก่อนหักส่วนลดท้ายบิล · ท็อปปิ้งที่ใส่ในแก้วนับรวมในหมวดของเครื่องดื่มแก้วนั้น</p>`:`<p class="note">ยังไม่มีการขาย</p>`}</div>
   <div class="box"><h3>สรุปส่วนลด</h3>${dscRows.length?`<div class="scroll"><table><thead><tr><th>ส่วนลด</th><th class="r">จำนวนบิล</th><th class="r">รวม</th></tr></thead><tbody>${dscRows.map(([n,[c,v]])=>`<tr><td>${esc(n)}</td><td class="r">${c}</td><td class="r">${baht(v)}</td></tr>`).join("")}<tr><td><b>รวม</b></td><td class="r"><b>${dscRows.reduce((a,r)=>a+r[1][0],0)}</b></td><td class="r"><b>${baht(discTot)}</b></td></tr></tbody></table></div>`:`<p class="note" style="margin:0">ไม่มีการให้ส่วนลด</p>`}</div></div>
@@ -918,8 +932,9 @@ async function renderReport(){
   </tbody></table></div></div>
   <div class="box"><h3>ประวัติการใช้งาน (แก้ไขหรือลบไม่ได้)</h3><div class="scroll"><table><thead><tr><th>เวลา</th><th>ใคร</th><th>เกิดอะไร</th></tr></thead><tbody>
   ${logs.length?logs.map(l=>`<tr><td>${tm(l.ts)}</td><td>${esc(l.by)}</td><td class="${["cart_clear","item_remove","void","reprint","pin_fail","discount"].includes(l.type)?"bad":""}">${esc(l.detail)}</td></tr>`).join(""):`<tr><td colspan="3" class="note">ยังไม่มีประวัติ</td></tr>`}</tbody></table></div></div>
-  <div class="row"><button class="ghost" id="csv">ดาวน์โหลดยอดขาย${multi?"ช่วงนี้":isT?"วันนี้":"วันนี้"} (Excel/CSV)</button><span class="note">${db?"ข้อมูลเก็บออนไลน์ เจ้าของร้านเปิดดูจากเครื่องไหนก็ได้":"ข้อมูลเก็บไว้ในเครื่องนี้ ควรดาวน์โหลดเก็บไว้ทุกวัน"}</span></div></div>`;
-  $("#rPick").onclick=()=>openRangePicker(repFrom,repDay,(f,t)=>{repFrom=f;repDay=t;renderReport()});
+  <div class="row"><button class="ghost" id="csv">ดาวน์โหลดยอดขาย${multi?"ช่วงนี้":isT?"วันนี้":"วันที่เลือก"} (Excel/CSV)</button><span class="note">${db?"ข้อมูลเก็บออนไลน์ เจ้าของร้านเปิดดูจากเครื่องไหนก็ได้":"ข้อมูลเก็บไว้ในเครื่องนี้ ควรดาวน์โหลดเก็บไว้ทุกวัน"}</span></div></div>`;
+  $("#rPick").onclick=()=>openRangePicker(repFrom,repDay,goRange);
+  $("#rPrev").onclick=()=>goRange(...stepRange(-1));$("#rNext").onclick=()=>goRange(...stepRange(1));
   $("#v-report").querySelectorAll("[data-shp]").forEach(b=>b.onclick=async()=>{const sh=shifts.find(x=>x.id===b.dataset.shp);if(!sh)return;const [all,mv]=await Promise.all([S.find("sales","shiftId",sh.id),S.find("cashmoves","shiftId",sh.id).catch(()=>[])]);const body=shiftSumHtml(sh,all,mv);
     if(inArtifact){const o=b.textContent;await printShift(sh,body,null);b.textContent="บันทึกแล้ว";setTimeout(()=>b.textContent=o,2000)}else printShift(sh,body,null,all,mv)});
   $("#bills").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
